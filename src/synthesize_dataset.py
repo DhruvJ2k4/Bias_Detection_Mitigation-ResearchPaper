@@ -1,8 +1,8 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from scipy.stats import truncnorm
-import matplotlib.pyplot as plt
-import seaborn as sns
 
 # Step 1: Reference Indian Demographics (Census/NSSO approx values)
 INDIAN_DEMOGRAPHICS = {
@@ -100,6 +100,9 @@ def generate_Indian_loan_dataset(n_samples=50000, random_state=888):
     
     return df
 
-df = generate_Indian_loan_dataset()
-print(df.head())
-df.to_csv("../data/indian_loan_dataset.csv", index=False)
+if __name__ == "__main__":
+    OUT = Path(__file__).resolve().parent.parent / "data" / "indian_loan_dataset.csv"
+    OUT.parent.mkdir(exist_ok=True)
+    df = generate_Indian_loan_dataset()
+    print(df.head())
+    df.to_csv(OUT, index=False)

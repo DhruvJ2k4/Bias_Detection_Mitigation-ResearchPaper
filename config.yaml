@@ -6,7 +6,6 @@ data:
 
 models:
   logistic_regression:
-    C: 1.0
     max_iter: 500
   decision_tree:
     max_depth: 8
@@ -14,11 +13,10 @@ models:
   random_forest:
     n_estimators: 100
     max_depth: 10
-  svm:
-    C: 1.0
-    kernel: rbf
-  kmeans:
-    n_clusters: 5
+  gradient_boosting:
+    n_estimators: 50
+    learning_rate: 0.1
+    max_depth: 3
 
 evaluation:
   metrics: [accuracy, precision, recall, f1, roc_auc]

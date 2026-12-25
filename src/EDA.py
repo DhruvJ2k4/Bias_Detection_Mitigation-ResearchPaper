@@ -1,8 +1,10 @@
+from pathlib import Path
+
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-df = pd.read_csv("../data/indian_loan_dataset.csv")
+df = pd.read_csv(Path(__file__).resolve().parent.parent / "data" / "indian_loan_dataset.csv")
 
 print("Shape of dataset:", df.shape)
 print("\nMissing values:\n", df.isnull().sum())

@@ -1,0 +1,10 @@
+numpy
+pandas
+scipy
+scikit-learn
+pyyaml
+# only for src/EDA.py
+matplotlib
+seaborn
+# only for models/MLP_classifier.py
+torch

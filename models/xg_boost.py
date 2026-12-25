@@ -1,91 +1,114 @@
 """
-Manual Gradient Boosting Classifier
------------------------------------
-Simplified gradient boosting for binary classification (logistic loss).
-Inspired by XGBoost, implemented in pure Python/NumPy for research pipelines.
-Uses shallow manual decision trees as base learners.
+Gradient boosting, written by hand
+----------------------------------
+Many small trees, each one fitted to what the trees before it still get wrong.
+Binary classification with logistic loss, in plain NumPy.
 """
 
+from typing import List, Optional
+
 import numpy as np
-from typing import List
-from models import DecisionTreeClassifierManual  # Reuse our manual tree
+
+
+class ResidualTree:
+    """
+    A small tree that predicts a number, not a class.
+
+    `gradient` is how far off each prediction is (label minus probability), and
+    `hessian` is how much that prediction can still move (p * (1 - p)). Each leaf
+    answers with the step that corrects its own samples best: sum(g) / sum(h).
+    """
+
+    def __init__(self, max_depth: int, min_samples_split: int):
+        self.max_depth = max_depth
+        self.min_samples_split = min_samples_split
+        self.value = 0.0
+        self.feature: Optional[int] = None
+        self.threshold = 0.0
+        self.left: Optional["ResidualTree"] = None
+        self.right: Optional["ResidualTree"] = None
+
+    def fit(self, X: np.ndarray, gradient: np.ndarray, hessian: np.ndarray) -> "ResidualTree":
+        total_g, total_h = gradient.sum(), hessian.sum() + 1e-12
+        self.value = total_g / total_h
+        if self.max_depth == 0 or len(X) < self.min_samples_split:
+            return self
+
+        best_gain = 1e-12
+        for feature in range(X.shape[1]):
+            order = np.argsort(X[:, feature], kind="stable")
+            values = X[order, feature]
+            left_g = np.cumsum(gradient[order])[:-1]
+            left_h = np.cumsum(hessian[order])[:-1] + 1e-12
+            gain = (
+                left_g**2 / left_h
+                + (total_g - left_g) ** 2 / (total_h - left_h + 1e-12)
+                - total_g**2 / total_h
+            )
+            gain[values[1:] == values[:-1]] = -np.inf  # equal values can't be separated
+            i = int(np.argmax(gain))
+            if gain[i] > best_gain:
+                best_gain = gain[i]
+                self.feature, self.threshold = feature, (values[i] + values[i + 1]) / 2
+
+        if self.feature is not None:
+            goes_left = X[:, self.feature] < self.threshold
+            self.left = ResidualTree(self.max_depth - 1, self.min_samples_split).fit(
+                X[goes_left], gradient[goes_left], hessian[goes_left])
+            self.right = ResidualTree(self.max_depth - 1, self.min_samples_split).fit(
+                X[~goes_left], gradient[~goes_left], hessian[~goes_left])
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        if self.feature is None:
+            return np.full(len(X), self.value)
+        goes_left = X[:, self.feature] < self.threshold
+        out = np.empty(len(X))
+        out[goes_left] = self.left.predict(X[goes_left])
+        out[~goes_left] = self.right.predict(X[~goes_left])
+        return out
+
 
 class GradientBoostingClassifier:
     """
-    Custom Gradient Boosting Classifier.
-
     Parameters
     ----------
-    n_estimators : int
-        Number of boosting rounds.
-    learning_rate : float
-        Shrinkage factor for each tree's contribution.
-    max_depth : int
-        Depth of base learners (trees).
-    min_samples_split : int
-        Minimum samples to split nodes.
-    random_state : int
-        Seed for reproducibility.
+    n_estimators : number of trees
+    learning_rate : how much of each tree's correction to use
+    max_depth : depth of each tree
+    min_samples_split : fewest samples a node needs before it may split
     """
+
     def __init__(self, n_estimators: int = 50, learning_rate: float = 0.1,
-                 max_depth: int = 3, min_samples_split: int = 2, random_state: int = 42):
+                 max_depth: int = 3, min_samples_split: int = 2):
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
         self.max_depth = max_depth
         self.min_samples_split = min_samples_split
-        self.random_state = random_state
-        np.random.seed(self.random_state)
+        self.trees: List[ResidualTree] = []
 
-        self.trees: List[DecisionTreeClassifierManual] = []
-        self.gammas: List[float] = []  # weights for each tree
-
-    def _sigmoid(self, x: np.ndarray) -> np.ndarray:
-        """Sigmoid activation for probability output."""
+    @staticmethod
+    def _sigmoid(x: np.ndarray) -> np.ndarray:
         return 1 / (1 + np.exp(-x))
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> 'GradientBoostingClassifier':
-        """
-        Fit the gradient boosting model using logistic loss.
-        y must be binary (0 or 1).
-        """
-        # Initialize predictions with log odds (prior)
-        y_mean = np.mean(y)
-        log_odds = np.log(y_mean / (1 - y_mean + 1e-12))
-        self.F0 = log_odds  # initial bias
-        F = np.full(y.shape, self.F0)
-
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "GradientBoostingClassifier":
+        """y must be 0 or 1."""
+        base_rate = np.mean(y)
+        self.start = np.log(base_rate / (1 - base_rate + 1e-12))  # everyone starts at the average
+        score = np.full(len(y), self.start)
         for _ in range(self.n_estimators):
-            # Compute pseudo-residuals (negative gradient of logistic loss)
-            p = self._sigmoid(F)
-            residual = y - p  # gradient
-
-            # Fit a tree to residuals
-            tree = DecisionTreeClassifierManual(max_depth=self.max_depth, min_samples_split=self.min_samples_split)
-            tree.fit(X, (residual > 0).astype(int))  # classify residual signs (approximation)
-            
-            # Get tree predictions (+1/-1 for gradient sign)
-            pred = tree.predict(X) * 2 - 1
-
-            # Compute optimal step size (gamma) via line search (simplified)
-            gamma = np.sum(residual * pred) / (np.sum(np.abs(pred)) + 1e-12)
-
-            # Update F
-            F += self.learning_rate * gamma * pred
-
-            # Store tree and weight
+            p = self._sigmoid(score)
+            tree = ResidualTree(self.max_depth, self.min_samples_split).fit(X, y - p, p * (1 - p))
+            score += self.learning_rate * tree.predict(X)
             self.trees.append(tree)
-            self.gammas.append(gamma)
-
         return self
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
-        """Predict probabilities for the positive class."""
-        F = np.full(X.shape[0], self.F0)
-        for tree, gamma in zip(self.trees, self.gammas):
-            pred = tree.predict(X) * 2 - 1
-            F += self.learning_rate * gamma * pred
-        return self._sigmoid(F)
+        """Probability of the positive class."""
+        score = np.full(len(X), self.start)
+        for tree in self.trees:
+            score += self.learning_rate * tree.predict(X)
+        return self._sigmoid(score)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        """Predict binary class labels."""
         return (self.predict_proba(X) >= 0.5).astype(int)
