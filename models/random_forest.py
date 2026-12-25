@@ -7,7 +7,7 @@ Uses bootstrapped samples and random feature selection at each split.
 
 import numpy as np
 from typing import List, Tuple, Optional
-from models import DecisionTreeClassifier
+from models.decision_tree import DecisionTreeClassifier
 
 class RandomForestClassifier:
     """
