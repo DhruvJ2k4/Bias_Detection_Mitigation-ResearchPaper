@@ -1,6 +1,12 @@
 # When can equal approval rates mislead?
 
+<a href="https://dhruvj2k4.github.io/#print-lending"><img align="right" width="129" src=".github/readme/lending.png" alt="Approval study with 85.1 percent accuracy"></a>
+
 **85.1% accuracy. Zero approvals.** In this synthetic lending experiment, a random forest matched the accuracy of an always-reject rule. Both groups had identical approval rates because nobody was approved.
+
+[Read the result](https://dhruvj2k4.github.io/#print-lending) or explore how the answer changes when you move the approval threshold.
+
+<br clear="right">
 
 [![Four classifiers trained and evaluated on 50,000 synthetic applicants, including 10,000 held out](.github/readme/loans.svg)](https://dhruvj2k4.github.io/lab/#loans)
 
