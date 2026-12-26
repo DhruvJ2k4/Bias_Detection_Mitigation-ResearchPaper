@@ -1,16 +1,14 @@
 # When can equal approval rates mislead?
 
-<a href="https://dhruvj2k4.github.io/#print-lending"><img align="right" width="129" src=".github/readme/lending.png" alt="Approval study with 85.1 percent accuracy"></a>
+I generated 50,000 synthetic applications and tested four classifiers on a held-out set of 10,000. I wanted to know whether a model trained on unequal decisions would carry those patterns forward.
 
-**85.1% accuracy. Zero approvals.** In this synthetic lending experiment, a random forest matched the accuracy of an always-reject rule. Both groups had identical approval rates because nobody was approved.
+**[Compare matched applicants](https://dhruvj2k4.github.io/lab/#loans)** in a small illustration. Five trees vote on the same 20 pairs of scores. Switch between a shared rule and different cutoffs to see how a gap starts. The illustration uses its own rules. The table below reports the original study.
 
-[Read the result](https://dhruvj2k4.github.io/#print-lending) or explore how the answer changes when you move the approval threshold.
-
-<br clear="right">
+The [data generator](src/synthesize_dataset.py) deliberately subtracts 50 percentage points from women’s approval probability before clipping. It also reduces recorded income by 10% and credit scores by 15 points for women. These choices simulate historical bias.
 
 [![Four classifiers trained and evaluated on 50,000 synthetic applicants, including 10,000 held out](.github/readme/loans.svg)](https://dhruvj2k4.github.io/lab/#loans)
 
-**[Change the threshold](https://dhruvj2k4.github.io/lab/#loans)** · [Data generator](src/synthesize_dataset.py) · [Fairness metrics](src/fairness_metrics.py)
+**[Change the vote threshold](https://dhruvj2k4.github.io/lab/#loans)** · [Data generator](src/synthesize_dataset.py) · [Fairness metrics](src/fairness_metrics.py)
 
 ## Findings on the holdout
 
